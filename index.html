@@ -60,9 +60,12 @@
   <h1><span class="brand">RA Autopilot Engine</span></h1>
   <span class="tag">あなた専用 ／ 記憶する記事エンジン</span>
   <span class="tag" id="memTag">記憶：—</span>
+  <span class="tag" id="kbTag">脳：—</span>
 </header>
 
 <div class="wrap">
+
+  <div id="annBanner" style="display:none;background:#12243a;border:1px solid #1e6fd9;color:#cfe3ff;border-radius:10px;padding:11px 14px;margin-bottom:16px;font-size:14px"></div>
 
   <!-- 0. 設定 -->
   <div class="card">
@@ -156,6 +159,39 @@ const LS = {
 const DAY = 24*60*60*1000;
 function ttl(){ return localStorage.getItem(LS.test)==="1" ? 5*60*1000 : 5*DAY; }
 
+/* ---------- 共有ナレッジ（スシルが更新→全員改善）。public knowledge.json を起動時に読む ---------- */
+const KB_DEFAULT = {
+  version: "(内蔵)",
+  announcement: "",
+  method_rules: [
+    "紹介者視点（売る側目線）で書く。「買う人」ではなく「どう紹介すれば動くか」の視点",
+    "記事の土台は「読者の不安・悩み」。冒頭で読者の悩みを言い当てて引き込む",
+    "主張したら必ず「なぜなら〜」「具体的には〜」を添える。理由なしの断定は禁止",
+    "レビュー3型（ダメ出し型／おすすめ型／中立型）から、ネタと読者に最適な型を選んで書く",
+    "わかりやすい言葉で書く／指定された声を必ず出す"
+  ],
+  ng_words: [],
+  angle_library: [],
+  winning_structures: [],
+  asp_topics: []
+};
+let KB = KB_DEFAULT;
+async function loadKnowledge(){
+  try{ const c = localStorage.getItem("ra_kb_cache"); if(c) KB = Object.assign({}, KB_DEFAULT, JSON.parse(c)); }catch(_){}
+  try{
+    const res = await fetch("./knowledge.json?v=" + Date.now(), { cache:"no-store" });
+    if(res.ok){
+      const j = await res.json();
+      KB = Object.assign({}, KB_DEFAULT, j);
+      localStorage.setItem("ra_kb_cache", JSON.stringify(KB));
+    }
+  }catch(_){ /* 取得失敗時はキャッシュ or 内蔵デフォルトを使う */ }
+  if($("kbTag")) $("kbTag").textContent = "脳：" + (KB.version||"—");
+  const ann = (KB.announcement||"").trim();
+  const banner = $("annBanner");
+  if(banner){ if(ann){ banner.textContent = "お知らせ：" + ann; banner.style.display="block"; } else { banner.style.display="none"; } }
+}
+
 /* ---------- 小物 ---------- */
 const $ = id => document.getElementById(id);
 function setStatus(el, msg, cls){ el.className = "status " + (cls||""); el.textContent = msg; }
@@ -238,6 +274,8 @@ ${sample}`;
 async function getSeeds(recentTitles){
   const today = new Date().toLocaleDateString("ja-JP",{year:"numeric",month:"long",day:"numeric"});
   const avoid = recentTitles.length ? `\n\n直近に書いたので除外するネタ（被らせない）：\n- ${recentTitles.join("\n- ")}` : "";
+  const kbAsp = (KB.asp_topics && KB.asp_topics.length) ? `\n\n運営が今おすすめするジャンル傾向（優先的に寄せる）：\n- ${KB.asp_topics.join("\n- ")}` : "";
+  const kbAngle = (KB.angle_library && KB.angle_library.length) ? `\n\nアプローチ角度の引き出し（ここから選ぶ／組み合わせる）：\n- ${KB.angle_library.join("\n- ")}` : "";
   const prompt =
 `今日は${today}。日本で今まさに話題・検索が伸びている「副業・ネットで稼ぐ系」のジャンルを、Google検索で実際に調べた上で、情報商材・ツール系アフィリエイトのレビュー記事ネタとして5つ提案してください。
 
@@ -245,7 +283,7 @@ async function getSeeds(recentTitles){
 TITLE: <記事ネタの見出し（具体的に。20〜34字目安）>
 WHY: <なぜ今このネタが旬なのか／検索が伸びている理由を1行>
 READER: <この記事を読みそうな読者像を1行>
-ANGLE: <RA流のアプローチ角度の提案を1行（どの切り口で語ると差別化できるか）>${avoid}`;
+ANGLE: <RA流のアプローチ角度の提案を1行（どの切り口で語ると差別化できるか）>${kbAsp}${kbAngle}${avoid}`;
   const { text, queries } = await callGemini(prompt, true, 0.85);
   const blocks = text.split(/^\s*-{3,}\s*$/m).map(b=>b.trim()).filter(Boolean);
   const seeds = [];
@@ -269,6 +307,10 @@ async function generateArticle(seed, goal){
   const goalText = goal==="mailmag"
     ? "ゴールは【メルマガ誘導】。記事の最後で、もっと深い内容や具体的な手順は『メルマガ登録特典』で受け取れる、という自然な誘導で締める。煽りすぎない。"
     : "ゴールは【記事購読のみ】。売り込みや登録誘導はせず、読者に役立つ情報を出し切って『この人は信頼できる』と思わせて締める。";
+  const rulesArr = (KB.method_rules && KB.method_rules.length) ? KB.method_rules : KB_DEFAULT.method_rules;
+  const rules = rulesArr.map((r,i)=>`${i+1}. ${r}`).join("\n");
+  const ng = (KB.ng_words && KB.ng_words.length) ? `\n\n# 使用禁止ワード（運営指定・必ず別の表現に言い換える）\n- ${KB.ng_words.join("\n- ")}` : "";
+  const wins = (KB.winning_structures && KB.winning_structures.length) ? `\n\n# 売れた記事の型（参考に構成を組む）\n- ${KB.winning_structures.join("\n- ")}` : "";
   const prompt =
 `あなたは情報商材アフィリエイトのプロのレビュー記事ライターです。下のネタで、RA(Revenue Autopilot)メソッドに完全準拠したブログ記事を1本書いてください。
 
@@ -282,12 +324,10 @@ ${voice}
 - アプローチ角度: ${seed.angle}
 
 # RAメソッド（厳守）
-1. 紹介者視点（売る側目線）で書く。「買う人」ではなく「どう紹介すれば動くか」の視点。
-2. 記事の土台は「読者の不安・悩み」。冒頭で読者の悩みを言い当てて引き込む。
-3. 何かを主張したら必ず「なぜなら〜」「具体的には〜」を添える。理由なしの断定は禁止。
-4. レビュー3型（ダメ出し型/おすすめ型/中立型）から、このネタと読者に最適な1つを選んで書く。冒頭で型を宣言する必要はない。
-5. 絶対に死守すること：わかりやすい言葉で書く／上で指定された「声」を必ず出す。
-6. ${goalText}
+${rules}
+
+# ゴール
+${goalText}${ng}${wins}
 
 # 出力形式
 - 1行目に記事タイトル。
@@ -520,6 +560,7 @@ async function renderStock(){
 loadSettings();
 renderStock();
 updateMemTag();
+loadKnowledge();
 </script>
 </body>
 </html>
