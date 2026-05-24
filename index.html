@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RA Autopilot Engine ｜ あなた専用の記事エンジン</title>
+<style>
+  :root{
+    --bg:#0f1216; --panel:#171c23; --panel2:#1e252e; --line:#2a323d;
+    --text:#e8ecf1; --sub:#9aa7b4; --accent:#ff8c00; --accent2:#1e6fd9;
+    --ok:#27c08a; --ng:#ff5d5d; --radius:12px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:"Hiragino Kaku Gothic ProN","Yu Gothic UI",Meiryo,system-ui,sans-serif;line-height:1.7;font-size:15px}
+  header{padding:18px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  header h1{font-size:18px;margin:0;letter-spacing:.02em}
+  header .brand{color:var(--accent);font-weight:700}
+  header .tag{font-size:12px;color:var(--sub);background:var(--panel2);padding:3px 10px;border-radius:999px;border:1px solid var(--line)}
+  .wrap{max-width:880px;margin:0 auto;padding:20px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px 18px;margin-bottom:18px}
+  .card h2{font-size:15px;margin:0 0 14px;display:flex;align-items:center;gap:8px}
+  .card h2 .num{background:var(--accent);color:#111;width:22px;height:22px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
+  label{display:block;font-size:13px;color:var(--sub);margin:10px 0 5px}
+  input[type=text],input[type=password],textarea,select{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:10px 12px;font-size:14px;font-family:inherit}
+  textarea{min-height:320px;resize:vertical;line-height:1.8;white-space:pre-wrap}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .row > *{flex:0 0 auto}
+  button{background:var(--accent);color:#111;border:0;border-radius:8px;padding:10px 16px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
+  button:hover{filter:brightness(1.07)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+  button.sm{padding:6px 12px;font-size:13px}
+  .hint{font-size:12px;color:var(--sub);margin-top:6px}
+  .status{font-size:13px;margin-top:10px;min-height:20px}
+  .status.ok{color:var(--ok)} .status.ng{color:var(--ng)} .status.busy{color:var(--accent)}
+  .seed{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0;cursor:pointer;transition:border-color .15s}
+  .seed:hover{border-color:var(--accent)}
+  .seed.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+  .seed .t{font-weight:700;margin-bottom:4px}
+  .seed .meta{font-size:13px;color:var(--sub)}
+  .seed .meta b{color:var(--text);font-weight:600}
+  .goal{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}
+  .goal label{display:flex;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--line);padding:9px 13px;border-radius:8px;cursor:pointer;margin:0;color:var(--text);font-size:14px}
+  .goal input{accent-color:var(--accent)}
+  .pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--sub)}
+  .stock-item{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px 13px;margin:9px 0}
+  .stock-item .top{display:flex;justify-content:space-between;gap:10px;align-items:center}
+  .stock-item .ttl{font-weight:700;font-size:14px}
+  .stock-item .d{font-size:12px;color:var(--sub)}
+  .muted{color:var(--sub);font-size:13px}
+  .flag{background:#2a1d12;border:1px solid #6b4a23;color:#ffb86b;border-radius:8px;padding:8px 11px;font-size:13px;margin-top:10px}
+  .switch{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub)}
+  a{color:var(--accent2)}
+  .divider{height:1px;background:var(--line);margin:14px 0}
+  code{background:var(--panel2);padding:1px 5px;border-radius:4px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="brand">RA Autopilot Engine</span></h1>
+  <span class="tag">あなた専用 ／ 記憶する記事エンジン</span>
+  <span class="tag" id="memTag">記憶：—</span>
+</header>
+
+<div class="wrap">
+
+  <!-- 0. 設定 -->
+  <div class="card">
+    <h2><span class="num">0</span>最初の設定（1回だけ）</h2>
+    <label>Gemini APIキー（あなたのキー。この端末の中だけに保存され、外部には一切送られません）</label>
+    <input type="password" id="apiKey" placeholder="AIza... から始まるキー" autocomplete="off" />
+    <div class="hint">キーの取り方：Google AI Studio（aistudio.google.com）→「Get API key」で無料発行できます。</div>
+
+    <label>あなたのWordPressサイトURL（例：https://example.com）</label>
+    <input type="text" id="wpUrl" placeholder="https://あなたのサイト.com" />
+    <div class="hint">公開記事を読み取って、あなたの文体と既出ネタを学習します。サブディレクトリ運用なら <code>https://example.com/wp</code> のように入れてください。</div>
+
+    <div class="row" style="margin-top:14px">
+      <button id="saveSettings">設定を保存</button>
+      <span class="switch"><input type="checkbox" id="testMode" /> テストモード（記事の記憶を5分で消す＝5日機能の即確認用）</span>
+    </div>
+    <div class="status" id="setStatus"></div>
+  </div>
+
+  <!-- 1. サイト学習 -->
+  <div class="card">
+    <h2><span class="num">1</span>あなたのサイトを読み込む</h2>
+    <p class="muted">既存記事から「あなたの声（キャラ）」と「もう書いたネタ」を覚えます。これで毎回あなたらしい記事が出ます。</p>
+    <div class="row">
+      <button id="loadSite">サイトを読み込んでキャラ学習</button>
+    </div>
+    <div class="status" id="siteStatus"></div>
+    <div id="voiceBox" style="display:none">
+      <div class="divider"></div>
+      <label>学習したあなたの声（編集してOK。これが記事生成に使われます）</label>
+      <textarea id="voiceProfile" style="min-height:120px"></textarea>
+      <div class="row" style="margin-top:8px"><button class="ghost sm" id="saveVoice">この声を記憶</button></div>
+    </div>
+  </div>
+
+  <!-- 2. 今日のタネ -->
+  <div class="card">
+    <h2><span class="num">2</span>今日のタネ（旬な副業ネタ5択）</h2>
+    <p class="muted">その日のニュース・検索トレンドをGeminiが調べて、今日書くべき副業ネタを5つ提案します。直近5日に書いたネタは自動で除外されます。</p>
+    <div class="row"><button id="getSeeds">今日のタネを出す</button></div>
+    <div class="status" id="seedStatus"></div>
+    <div id="seedList"></div>
+  </div>
+
+  <!-- 3. ゴール＆生成 -->
+  <div class="card" id="genCard" style="display:none">
+    <h2><span class="num">3</span>記事に仕上げる</h2>
+    <p class="muted">選んだネタ：<b id="chosenSeed">—</b></p>
+    <label>この記事のゴール</label>
+    <div class="goal">
+      <label><input type="radio" name="goal" value="mailmag" checked /> メルマガ誘導（登録特典の入口にする）</label>
+      <label><input type="radio" name="goal" value="readonly" /> 記事購読のみ（読ませて信頼を積む）</label>
+    </div>
+    <div class="row" style="margin-top:6px"><button id="genArticle">この内容で記事を生成</button></div>
+    <div class="status" id="genStatus"></div>
+    <div id="articleBox" style="display:none">
+      <div class="divider"></div>
+      <textarea id="articleText"></textarea>
+      <div id="whyFlag"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="ghost sm" id="copyArticle">コピー</button>
+        <button class="sm" id="saveArticle">ストックに保存（5日記憶）</button>
+        <button class="ghost sm" id="regen">もう一度生成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. ストック -->
+  <div class="card">
+    <h2><span class="num">4</span>下書きストック（直近5日）</h2>
+    <p class="muted">生成した記事はこの端末に最大5日保存されます。期限が来たら自動で消えます。</p>
+    <div id="stockList"></div>
+  </div>
+
+  <p class="muted" style="text-align:center;padding:10px 0">RA Autopilot Engine v1 ／ 記憶はすべてあなたのブラウザ内（localStorage + IndexedDB）。サーバーには何も送られません。</p>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   RA Autopilot Engine v1
+   - 設定/声: localStorage
+   - 生成記事: IndexedDB（5日TTL、テストモードで5分）
+   - AI: Gemini (BYOK) / 今日のタネは google_search グラウンディング
+   ============================================================ */
+
+const MODEL = "gemini-2.5-flash";
+const LS = {
+  key:"ra_gemini_key", wp:"ra_wp_url", voice:"ra_voice", test:"ra_testmode"
+};
+const DAY = 24*60*60*1000;
+function ttl(){ return localStorage.getItem(LS.test)==="1" ? 5*60*1000 : 5*DAY; }
+
+/* ---------- 小物 ---------- */
+const $ = id => document.getElementById(id);
+function setStatus(el, msg, cls){ el.className = "status " + (cls||""); el.textContent = msg; }
+function esc(s){ return (s||"").replace(/[&<>]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+function stripTags(html){ const d=document.createElement("div"); d.innerHTML=html||""; return (d.textContent||"").replace(/\s+/g," ").trim(); }
+
+/* ---------- Gemini 呼び出し ---------- */
+async function callGemini(prompt, useSearch, temperature){
+  const key = localStorage.getItem(LS.key);
+  if(!key) throw new Error("APIキーが未設定です。設定0で保存してください。");
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/"+MODEL+":generateContent?key="+encodeURIComponent(key);
+  const body = {
+    contents:[{ parts:[{ text: prompt }] }],
+    generationConfig:{ temperature: (temperature==null?0.8:temperature) }
+  };
+  if(useSearch) body.tools = [{ google_search:{} }];
+  let res;
+  try{
+    res = await fetch(url,{ method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body) });
+  }catch(e){ throw new Error("通信に失敗しました（ネット接続を確認してください）"); }
+  if(!res.ok){
+    let detail=""; try{ const j=await res.json(); detail = j.error && j.error.message ? j.error.message : ""; }catch(_){}
+    if(res.status===400 && /API key/i.test(detail)) throw new Error("APIキーが不正です。キーを確認してください。");
+    if(res.status===429) throw new Error("回数制限に達しました。少し待って再試行してください。");
+    throw new Error("AIエラー("+res.status+")"+(detail?"："+detail:""));
+  }
+  const data = await res.json();
+  const cand = data.candidates && data.candidates[0];
+  if(!cand) throw new Error("AIから空の応答が返りました。もう一度お試しください。");
+  const parts = (cand.content && cand.content.parts) || [];
+  const text = parts.map(p=>p.text||"").join("").trim();
+  if(!text) throw new Error("AIから本文が返りませんでした。もう一度お試しください。");
+  const queries = (cand.groundingMetadata && cand.groundingMetadata.webSearchQueries) || [];
+  return { text, queries };
+}
+
+/* ---------- WP 読み取り ---------- */
+function normalizeWp(u){
+  u = (u||"").trim().replace(/\/+$/,"");
+  if(!/^https?:\/\//i.test(u)) u = "https://"+u;
+  return u;
+}
+async function fetchWpPosts(wpUrl){
+  const base = normalizeWp(wpUrl);
+  const url = base + "/wp-json/wp/v2/posts?per_page=20&_fields=id,link,title,excerpt,content,date";
+  let res;
+  try{ res = await fetch(url,{ method:"GET" }); }
+  catch(e){ throw new Error("サイトに繋がらない、またはブラウザからの読み取りが許可されていません（このサイトはREST APIが封鎖されている可能性があります）。"); }
+  if(!res.ok) throw new Error("記事の取得に失敗しました（"+res.status+"）。URLとサイト設定を確認してください。");
+  let posts;
+  try{ posts = await res.json(); }
+  catch(e){ throw new Error("このサイトはWordPressのREST APIを返しませんでした（封鎖サイトの可能性）。"); }
+  if(!Array.isArray(posts)) throw new Error("記事データの形式が想定外でした。");
+  return posts.map(p=>({
+    title: stripTags(p.title && p.title.rendered),
+    excerpt: stripTags(p.excerpt && p.excerpt.rendered),
+    body: stripTags(p.content && p.content.rendered).slice(0,1200),
+    date: p.date
+  })).filter(p=>p.title);
+}
+
+/* ---------- 声（キャラ）学習 ---------- */
+async function learnVoice(posts){
+  const sample = posts.slice(0,8).map((p,i)=>`【記事${i+1}】${p.title}\n${p.body.slice(0,500)}`).join("\n\n");
+  const prompt =
+`次は、あるアフィリエイトブログ運営者の既存記事です。この人の「文体・キャラクター」を分析し、今後この人になりきって記事を書くための「声プロファイル」を作ってください。
+
+出力ルール：
+- 箇条書きで6〜8行
+- 含める要素：立ち位置(先生/兄貴/友達 等どれに近いか)、語尾やよく使う表現の癖、一人称、絵文字や記号の使い方、テンション、読者との距離感、たとえ話の傾向
+- 分析だけ。前置きや締めの挨拶は不要
+
+既存記事：
+${sample}`;
+  const { text } = await callGemini(prompt, false, 0.4);
+  return text;
+}
+
+/* ---------- 今日のタネ ---------- */
+async function getSeeds(recentTitles){
+  const today = new Date().toLocaleDateString("ja-JP",{year:"numeric",month:"long",day:"numeric"});
+  const avoid = recentTitles.length ? `\n\n直近に書いたので除外するネタ（被らせない）：\n- ${recentTitles.join("\n- ")}` : "";
+  const prompt =
+`今日は${today}。日本で今まさに話題・検索が伸びている「副業・ネットで稼ぐ系」のジャンルを、Google検索で実際に調べた上で、情報商材・ツール系アフィリエイトのレビュー記事ネタとして5つ提案してください。
+
+出力は厳密に次の形式。5ブロック、ブロックの区切りは半角の --- だけの行。前置き・締めは書かない。
+TITLE: <記事ネタの見出し（具体的に。20〜34字目安）>
+WHY: <なぜ今このネタが旬なのか／検索が伸びている理由を1行>
+READER: <この記事を読みそうな読者像を1行>
+ANGLE: <RA流のアプローチ角度の提案を1行（どの切り口で語ると差別化できるか）>${avoid}`;
+  const { text, queries } = await callGemini(prompt, true, 0.85);
+  const blocks = text.split(/^\s*-{3,}\s*$/m).map(b=>b.trim()).filter(Boolean);
+  const seeds = [];
+  for(const b of blocks){
+    const get = re => { const m=b.match(re); return m? m[1].trim() : ""; };
+    const title = get(/TITLE\s*[:：]\s*(.+)/i);
+    if(!title) continue;
+    seeds.push({
+      title,
+      why: get(/WHY\s*[:：]\s*(.+)/i),
+      reader: get(/READER\s*[:：]\s*(.+)/i),
+      angle: get(/ANGLE\s*[:：]\s*(.+)/i)
+    });
+  }
+  return { seeds: seeds.slice(0,5), queries };
+}
+
+/* ---------- 記事生成 ---------- */
+async function generateArticle(seed, goal){
+  const voice = localStorage.getItem(LS.voice) || "（声プロファイル未学習。一般的な親しみやすい兄貴口調で書く）";
+  const goalText = goal==="mailmag"
+    ? "ゴールは【メルマガ誘導】。記事の最後で、もっと深い内容や具体的な手順は『メルマガ登録特典』で受け取れる、という自然な誘導で締める。煽りすぎない。"
+    : "ゴールは【記事購読のみ】。売り込みや登録誘導はせず、読者に役立つ情報を出し切って『この人は信頼できる』と思わせて締める。";
+  const prompt =
+`あなたは情報商材アフィリエイトのプロのレビュー記事ライターです。下のネタで、RA(Revenue Autopilot)メソッドに完全準拠したブログ記事を1本書いてください。
+
+# 書く相手の声（この声に「なりきって」書く。これが最重要）
+${voice}
+
+# 今回のネタ
+- 見出し: ${seed.title}
+- なぜ旬か: ${seed.why}
+- 想定読者: ${seed.reader}
+- アプローチ角度: ${seed.angle}
+
+# RAメソッド（厳守）
+1. 紹介者視点（売る側目線）で書く。「買う人」ではなく「どう紹介すれば動くか」の視点。
+2. 記事の土台は「読者の不安・悩み」。冒頭で読者の悩みを言い当てて引き込む。
+3. 何かを主張したら必ず「なぜなら〜」「具体的には〜」を添える。理由なしの断定は禁止。
+4. レビュー3型（ダメ出し型/おすすめ型/中立型）から、このネタと読者に最適な1つを選んで書く。冒頭で型を宣言する必要はない。
+5. 絶対に死守すること：わかりやすい言葉で書く／上で指定された「声」を必ず出す。
+6. ${goalText}
+
+# 出力形式
+- 1行目に記事タイトル。
+- 本文は見出し（##）で区切りながら、2000〜2800字程度。
+- マークダウンの太字記号(**)は使わない。装飾なしのプレーンな日本語で。
+- 前置きや「承知しました」等は書かず、いきなり記事から始める。`;
+  const { text } = await callGemini(prompt, false, 0.85);
+  return sanitizeArticle(text);
+}
+
+/* 出力クリーンアップ：太字マークダウン(**)・見出し記号(##)を除去し、箇条書き記号を・に統一（WPへそのまま貼れるプレーン日本語に） */
+function sanitizeArticle(t){
+  return (t||"")
+    .replace(/\*\*/g,"")
+    .replace(/^\s{0,3}#{1,6}\s*/gm,"")
+    .replace(/^\s*[\*\-]\s+/gm,"・")
+    .replace(/\n{3,}/g,"\n\n")
+    .trim();
+}
+
+/* ---------- なぜならチェッカー（簡易・クライアント側） ---------- */
+function whyCheck(article){
+  const sentences = article.split(/\n+/).filter(l=>l.trim().length>0);
+  const hasReason = /なぜなら|具体的には|理由は|だからこそ/.test(article);
+  return hasReason;
+}
+
+/* ---------- IndexedDB ---------- */
+let dbp;
+function db(){
+  if(dbp) return dbp;
+  dbp = new Promise((resolve,reject)=>{
+    const req = indexedDB.open("ra_autopilot",1);
+    req.onupgradeneeded = e=>{
+      const d = e.target.result;
+      if(!d.objectStoreNames.contains("articles")){
+        const s = d.createObjectStore("articles",{keyPath:"id",autoIncrement:true});
+        s.createIndex("createdAt","createdAt");
+      }
+    };
+    req.onsuccess = e=>resolve(e.target.result);
+    req.onerror = e=>reject(e.target.error);
+  });
+  return dbp;
+}
+async function dbSave(rec){
+  const d = await db();
+  return new Promise((res,rej)=>{
+    const tx = d.transaction("articles","readwrite");
+    tx.objectStore("articles").add(rec);
+    tx.oncomplete = ()=>res(); tx.onerror = e=>rej(e.target.error);
+  });
+}
+async function dbAll(){
+  const d = await db();
+  return new Promise((res,rej)=>{
+    const out=[]; const tx=d.transaction("articles","readonly");
+    tx.objectStore("articles").openCursor().onsuccess = e=>{
+      const c=e.target.result; if(c){ out.push(c.value); c.continue(); } else res(out);
+    };
+    tx.onerror = e=>rej(e.target.error);
+  });
+}
+async function dbDelete(id){
+  const d = await db();
+  return new Promise((res,rej)=>{
+    const tx=d.transaction("articles","readwrite");
+    tx.objectStore("articles").delete(id);
+    tx.oncomplete=()=>res(); tx.onerror=e=>rej(e.target.error);
+  });
+}
+async function purgeOld(){
+  const all = await dbAll();
+  const cut = Date.now()-ttl();
+  for(const r of all){ if(r.createdAt < cut) await dbDelete(r.id); }
+}
+async function recentTitles(){
+  const all = await dbAll();
+  return all.sort((a,b)=>b.createdAt-a.createdAt).map(r=>r.seedTitle||r.title).filter(Boolean);
+}
+
+/* ============================================================
+   UI 配線
+   ============================================================ */
+let chosen = null;     // 選択中シード
+let lastArticle = "";  // 直近生成
+
+function updateMemTag(){
+  dbAll().then(all=>{ $("memTag").textContent = "記憶："+all.length+"件"+(localStorage.getItem(LS.test)==="1"?"（テスト5分）":"（5日）"); });
+}
+
+function loadSettings(){
+  if(localStorage.getItem(LS.key)) $("apiKey").value = localStorage.getItem(LS.key);
+  if(localStorage.getItem(LS.wp)) $("wpUrl").value = localStorage.getItem(LS.wp);
+  $("testMode").checked = localStorage.getItem(LS.test)==="1";
+  const v = localStorage.getItem(LS.voice);
+  if(v){ $("voiceBox").style.display="block"; $("voiceProfile").value=v; }
+}
+
+$("saveSettings").onclick = ()=>{
+  const k=$("apiKey").value.trim(), w=$("wpUrl").value.trim();
+  if(!k){ setStatus($("setStatus"),"APIキーを入れてください。","ng"); return; }
+  localStorage.setItem(LS.key,k);
+  if(w) localStorage.setItem(LS.wp, w);
+  setStatus($("setStatus"),"保存しました。次回からこの端末では自動で読み込まれます。","ok");
+  updateMemTag();
+};
+$("testMode").onchange = ()=>{
+  localStorage.setItem(LS.test, $("testMode").checked?"1":"0");
+  updateMemTag(); renderStock();
+};
+
+$("loadSite").onclick = async ()=>{
+  const w = $("wpUrl").value.trim() || localStorage.getItem(LS.wp);
+  if(!w){ setStatus($("siteStatus"),"先にWPサイトURLを入れて保存してください。","ng"); return; }
+  const btn=$("loadSite"); btn.disabled=true;
+  setStatus($("siteStatus"),"サイトを読み込み中…","busy");
+  try{
+    const posts = await fetchWpPosts(w);
+    if(posts.length===0){ setStatus($("siteStatus"),"公開記事が見つかりませんでした。記事が0件か、まだ書いていない可能性があります。","ng"); btn.disabled=false; return; }
+    setStatus($("siteStatus"),posts.length+"件の記事を取得。あなたの声を学習中…","busy");
+    const voice = await learnVoice(posts);
+    localStorage.setItem(LS.voice, voice);
+    $("voiceBox").style.display="block"; $("voiceProfile").value=voice;
+    setStatus($("siteStatus"),"完了："+posts.length+"件を学習しました。下の『あなたの声』が記事に反映されます。","ok");
+  }catch(e){
+    setStatus($("siteStatus"),"読み取り失敗："+e.message+"（このサイトが封鎖型でも、声を手入力すれば記事生成は使えます）","ng");
+    $("voiceBox").style.display="block";
+  }
+  btn.disabled=false;
+};
+$("saveVoice").onclick = ()=>{
+  localStorage.setItem(LS.voice,$("voiceProfile").value.trim());
+  setStatus($("siteStatus"),"声を記憶しました。","ok");
+};
+
+$("getSeeds").onclick = async ()=>{
+  const btn=$("getSeeds"); btn.disabled=true;
+  setStatus($("seedStatus"),"今日のトレンドを検索して、ネタを練っています…","busy");
+  $("seedList").innerHTML="";
+  try{
+    const recents = await recentTitles();
+    const { seeds, queries } = await getSeeds(recents);
+    if(seeds.length===0){ setStatus($("seedStatus"),"ネタを取得できませんでした。もう一度お試しください。","ng"); btn.disabled=false; return; }
+    renderSeeds(seeds);
+    setStatus($("seedStatus"),"今日のタネ "+seeds.length+"件（検索: "+esc(queries.join(" / ")||"—")+"）","ok");
+  }catch(e){ setStatus($("seedStatus"),"失敗："+e.message,"ng"); }
+  btn.disabled=false;
+};
+
+function renderSeeds(seeds){
+  const box=$("seedList"); box.innerHTML="";
+  seeds.forEach((s,i)=>{
+    const d=document.createElement("div"); d.className="seed";
+    d.innerHTML = `<div class="t">${esc(s.title)}</div>
+      <div class="meta"><b>旬な理由:</b> ${esc(s.why)}<br><b>読者:</b> ${esc(s.reader)}<br><b>角度:</b> ${esc(s.angle)}</div>`;
+    d.onclick = ()=>{
+      document.querySelectorAll(".seed").forEach(x=>x.classList.remove("sel"));
+      d.classList.add("sel");
+      chosen = s;
+      $("chosenSeed").textContent = s.title;
+      $("genCard").style.display="block";
+      $("articleBox").style.display="none";
+      $("genCard").scrollIntoView({behavior:"smooth",block:"start"});
+    };
+    box.appendChild(d);
+  });
+}
+
+async function doGenerate(){
+  if(!chosen){ return; }
+  const goal = document.querySelector('input[name=goal]:checked').value;
+  const btn=$("genArticle"); btn.disabled=true; $("regen").disabled=true;
+  setStatus($("genStatus"),"あなたの声で記事を書いています…（20〜40秒）","busy");
+  try{
+    const article = await generateArticle(chosen, goal);
+    lastArticle = article;
+    $("articleText").value = article;
+    $("articleBox").style.display="block";
+    const ok = whyCheck(article);
+    $("whyFlag").innerHTML = ok ? "" : `<div class="flag">「なぜなら／具体的には」が見当たりません。RAの鉄則（主張に理由を添える）が弱いかも。気になれば再生成を。</div>`;
+    setStatus($("genStatus"),"生成完了。下で編集→コピー or ストック保存できます。","ok");
+  }catch(e){ setStatus($("genStatus"),"失敗："+e.message,"ng"); }
+  btn.disabled=false; $("regen").disabled=false;
+}
+$("genArticle").onclick = doGenerate;
+$("regen").onclick = doGenerate;
+
+$("copyArticle").onclick = ()=>{
+  navigator.clipboard.writeText($("articleText").value).then(
+    ()=>setStatus($("genStatus"),"コピーしました。","ok"),
+    ()=>setStatus($("genStatus"),"コピーに失敗。手動で選択してください。","ng")
+  );
+};
+$("saveArticle").onclick = async ()=>{
+  const text=$("articleText").value.trim(); if(!text) return;
+  const title = (text.split(/\n/)[0]||"無題").replace(/^#+\s*/,"").slice(0,60);
+  await dbSave({ title, seedTitle: chosen?chosen.title:title, goal:(document.querySelector('input[name=goal]:checked')||{}).value||"", body:text, createdAt:Date.now() });
+  setStatus($("genStatus"),"ストックに保存しました（"+(localStorage.getItem(LS.test)==="1"?"5分":"5日")+"で自動削除）。","ok");
+  updateMemTag(); renderStock();
+};
+
+async function renderStock(){
+  await purgeOld();
+  const all = (await dbAll()).sort((a,b)=>b.createdAt-a.createdAt);
+  const box=$("stockList");
+  if(all.length===0){ box.innerHTML='<p class="muted">まだ保存された記事はありません。</p>'; updateMemTag(); return; }
+  box.innerHTML="";
+  all.forEach(r=>{
+    const left = ttl()-(Date.now()-r.createdAt);
+    const leftTxt = left>DAY ? Math.ceil(left/DAY)+"日" : (left>60000? Math.ceil(left/60000)+"分" : "まもなく");
+    const goalTxt = r.goal==="mailmag"?"メルマガ誘導":(r.goal==="readonly"?"記事購読":"—");
+    const d=document.createElement("div"); d.className="stock-item";
+    d.innerHTML = `<div class="top"><span class="ttl">${esc(r.title)}</span><span class="d">残り${leftTxt}</span></div>
+      <div class="d"><span class="pill">${goalTxt}</span> ${new Date(r.createdAt).toLocaleString("ja-JP")}</div>`;
+    const acts=document.createElement("div"); acts.className="row"; acts.style.marginTop="8px";
+    const cp=document.createElement("button"); cp.className="ghost sm"; cp.textContent="コピー";
+    cp.onclick=()=>navigator.clipboard.writeText(r.body);
+    const op=document.createElement("button"); op.className="ghost sm"; op.textContent="開く";
+    op.onclick=()=>{ $("articleText").value=r.body; $("articleBox").style.display="block"; $("genCard").style.display="block"; $("genCard").scrollIntoView({behavior:"smooth"}); };
+    const del=document.createElement("button"); del.className="ghost sm"; del.textContent="削除";
+    del.onclick=async()=>{ await dbDelete(r.id); renderStock(); };
+    acts.appendChild(cp); acts.appendChild(op); acts.appendChild(del);
+    d.appendChild(acts); box.appendChild(d);
+  });
+  updateMemTag();
+}
+
+/* 起動 */
+loadSettings();
+renderStock();
+updateMemTag();
+</script>
+</body>
+</html>
